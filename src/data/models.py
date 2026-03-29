@@ -85,10 +85,16 @@ class Note(Base):
     created_at = Column(DateTime, default=datetime.now)
 
 
+_engine = None
+
+
 def get_engine(url: str = None):
-    os.makedirs("data", exist_ok=True)
-    url = url or os.getenv("DATABASE_URL", "sqlite:///data/koo_stock.db")
-    return create_engine(url)
+    global _engine
+    if _engine is None:
+        os.makedirs("data", exist_ok=True)
+        _url = url or os.getenv("DATABASE_URL", "sqlite:///data/koo_stock.db")
+        _engine = create_engine(_url)
+    return _engine
 
 
 def init_db():
