@@ -1,3 +1,4 @@
+import asyncio
 from telegram import Update, ReplyKeyboardMarkup, ReplyKeyboardRemove
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, MessageHandler, filters
 from src.data.storage import get_watchlist, save_checklist
@@ -45,7 +46,8 @@ async def select_stock(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"🔍 {selected.name} 데이터 조회 중...",
         reply_markup=ReplyKeyboardRemove(),
     )
-    data = analyze_stock(selected.ticker, selected.name)
+    loop = asyncio.get_event_loop()
+    data = await loop.run_in_executor(None, analyze_stock, selected.ticker, selected.name)
     if not data:
         await update.message.reply_text(
             "❌ 데이터를 가져올 수 없습니다. 잠시 후 다시 시도해주세요."

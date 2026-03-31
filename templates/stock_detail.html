@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}{{ ticker }} 분석 — KOO Stock Study{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-3 mb-4">
+  <a href="/stocks" class="btn btn-outline-secondary btn-sm">← 목록</a>
+  <h2 class="mb-0">
+    {{ indicators.name if indicators else ticker }}
+    <small class="text-muted fs-5">({{ ticker }})</small>
+    {% if indicators %}<span class="signal-{{ signal }} ms-2">{{ signal_emoji }}</span>{% endif %}
+  </h2>
+</div>
+
+{% if not indicators %}
+<div class="alert alert-warning">데이터를 불러올 수 없습니다. 잠시 후 새로고침 해주세요.</div>
+{% else %}
+
+<!-- 가격 요약 -->
+<div class="card shadow-sm mb-4 indicator-card">
+  <div class="card-body">
+    <h4 class="mb-1">
+      {{ "{:,.0f}".format(indicators.current_price) }}원
+      <span class="fs-5 {% if indicators.change_pct >= 0 %}pnl-positive{% else %}pnl-negative{% endif %}">
+        {{ "%+.2f" | format(indicators.change_pct) }}%
+      </span>
+    </h4>
+    {% if stop_loss_suggestion %}
+    <p class="text-muted mb-0">
+      ATR 기반 손절 권장가:
+      <strong class="text-danger">{{ "{:,.0f}".format(stop_loss_suggestion) }}원</strong>
+      / 목표가 권장:
+      <strong class="text-success">{{ "{:,.0f}".format(indicators.current_price + indicators.atr * 2) }}원</strong>
+      (R:R 1:2)
+    </p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+
+  <!-- RSI -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">RSI — {{ indicators.rsi }} ({{ indicators.rsi_status }})</div>
+      <div class="card-body">
+        <p class="mb-2">
+          {% if indicators.rsi_status == "과매수" %}
+            <span class="signal-red">❌ 과매수 (70 이상)</span> — 단기 조정 가능성
+          {% elif indicators.rsi_status == "과매도" %}
+            <span class="signal-green">✅ 과매도 (30 이하)</span> — 반등 기회 구간
+          {% else %}
+            <span class="signal-yellow">⚠️ 중립 (30~70)</span> — 추세 확인 필요
+          {% endif %}
+        </p>
+        <hr class="my-2"/>
+        <small class="text-muted">
+          <strong>RSI란?</strong> 최근 14일 동안 오른 날과 내린 날의 힘을 0~100으로 표현합니다.
+          70 이상이면 너무 많이 올라 식을 수 있고, 30 이하면 너무 많이 내려 반등할 수 있습니다.
+          단독 신호보다 다른 지표와 함께 판단하는 것이 좋습니다.
+        </small>
+      </div>
+    </div>
+  </div>
+
+  <!-- MACD -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">MACD — {{ indicators.macd_signal }}</div>
+      <div class="card-body">
+        <p class="mb-2">
+          {% if indicators.macd_signal == "양전환" %}
+            <span class="signal-green">✅ 양전환</span> — 상승 모멘텀 시작 신호
+          {% elif indicators.macd_signal == "음전환" %}
+            <span class="signal-red">❌ 음전환</span> — 하락 모멘텀 시작 신호
+          {% elif indicators.macd_signal == "상승중" %}
+            <span class="signal-green">✅ 상승 진행 중</span>
+          {% else %}
+            <span class="signal-red">❌ 하락 진행 중</span>
+          {% endif %}
+        </p>
+        <hr class="my-2"/>
+        <small class="text-muted">
+          <strong>MACD란?</strong> 12일 평균과 26일 평균의 차이입니다.
+          이 값이 신호선(9일 평균)을 아래에서 위로 뚫으면 "양전환"(매수 신호),
+          위에서 아래로 뚫으면 "음전환"(매도 신호)입니다.
+          추세가 막 바뀌는 시점을 포착하는 데 유용합니다.
+        </small>
+      </div>
+    </div>
+  </div>
+
+  <!-- EMA 추세 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">
+        EMA 추세 — {{ indicators.trend }}
+        {% if indicators.golden_cross %}<span class="badge bg-success ms-1">골든크로스!</span>{% endif %}
+        {% if indicators.death_cross %}<span class="badge bg-danger ms-1">데드크로스!</span>{% endif %}
+      </div>
+      <div class="card-body">
+        <p class="mb-1 text-muted">EMA20: {{ "{:,.0f}".format(indicators.ema20) }}원 / EMA50: {{ "{:,.0f}".format(indicators.ema50) }}원</p>
+        <p class="mb-2">
+          {% if indicators.trend == "상승" %}
+            <span class="signal-green">✅ 상승 추세</span> — 단기 평균이 장기 평균 위
+          {% elif indicators.trend == "하락" %}
+            <span class="signal-red">❌ 하락 추세</span> — 단기 평균이 장기 평균 아래
+          {% else %}
+            <span class="signal-yellow">⚠️ 횡보</span> — 단기/장기 평균이 수렴
+          {% endif %}
+        </p>
+        <hr class="my-2"/>
+        <small class="text-muted">
+          <strong>EMA(지수이동평균)란?</strong> 최근 주가에 더 많은 비중을 두는 평균선입니다.
+          20일선이 50일선 위에 있으면 상승 추세, 아래면 하락 추세입니다.
+          골든크로스(20일선이 50일선을 아래서 위로 돌파)는 강한 매수 신호,
+          데드크로스(반대)는 매도 신호입니다.
+        </small>
+      </div>
+    </div>
+  </div>
+
+  <!-- 볼린저 밴드 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">볼린저 밴드 — {{ indicators.bb_position }}</div>
+      <div class="card-body">
+        <p class="mb-2">
+          {% if indicators.bb_position == "상단돌파" %}
+            <span class="signal-red">❌ 상단 돌파</span> — 과열 구간, 단기 조정 주의
+          {% elif indicators.bb_position == "하단돌파" %}
+            <span class="signal-green">✅ 하단 돌파</span> — 과매도 구간, 반등 탐색
+          {% elif indicators.bb_position == "중단위" %}
+            <span class="signal-green">✅ 중간선 위</span> — 안정적 상승 구간
+          {% else %}
+            <span class="signal-yellow">⚠️ 중간선 아래</span> — 약세 구간
+          {% endif %}
+        </p>
+        <hr class="my-2"/>
+        <small class="text-muted">
+          <strong>볼린저 밴드란?</strong> 20일 평균선을 중심으로 위아래 변동성 범위를 나타내는 밴드입니다.
+          상단에 닿으면 과열, 하단에 닿으면 과매도 상태입니다.
+          밴드가 좁아지다 갑자기 넓어지면 큰 방향성 움직임이 시작될 수 있습니다.
+        </small>
+      </div>
+    </div>
+  </div>
+
+  <!-- ATR -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">ATR (평균변동폭) — {{ "{:,.0f}".format(indicators.atr) }}원</div>
+      <div class="card-body">
+        {% if stop_loss_suggestion %}
+        <p class="mb-1">손절 권장: <strong class="text-danger">{{ "{:,.0f}".format(stop_loss_suggestion) }}원</strong></p>
+        <p class="mb-2">목표 권장: <strong class="text-success">{{ "{:,.0f}".format(indicators.current_price + indicators.atr * 2) }}원</strong> (R:R 1:2)</p>
+        {% endif %}
+        <hr class="my-2"/>
+        <small class="text-muted">
+          <strong>ATR이란?</strong> 최근 14일 하루 평균 주가 변동폭입니다.
+          ATR이 크면 변동성 높은 주식, 작으면 안정적인 주식입니다.
+          손절가를 ATR만큼 아래에 두면 일시적 노이즈로 손절되는 것을 피할 수 있습니다.
+          목표가는 최소 ATR×2로 설정해 R:R 1:2를 유지하는 것이 기본 원칙입니다.
+        </small>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADX -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">
+        ADX (추세 강도) — {{ indicators.adx }}
+        {% if indicators.is_sideways %}<span class="badge bg-warning text-dark ms-1">횡보 경고</span>{% endif %}
+      </div>
+      <div class="card-body">
+        <p class="mb-2">
+          {% if indicators.adx >= 25 %}
+            <span class="signal-green">✅ 강한 추세 (25 이상)</span> — 현재 방향 지속 가능성 높음
+          {% elif indicators.adx >= 15 %}
+            <span class="signal-yellow">⚠️ 약한 추세 (15~25)</span> — 추세 형성 중
+          {% else %}
+            <span class="signal-red">❌ 추세 없음 (15 미만)</span> — 횡보 구간, 진입 주의
+          {% endif %}
+        </p>
+        {% if indicators.is_sideways %}
+        <p class="text-warning mb-2"><strong>⚠️ 횡보장 감지 — 추세 추종 전략 비적합</strong></p>
+        {% endif %}
+        <hr class="my-2"/>
+        <small class="text-muted">
+          <strong>ADX란?</strong> 추세의 "방향"이 아닌 "강도"를 0~100으로 나타냅니다.
+          25 이상이면 강한 추세, 15 미만이면 횡보 구간입니다.
+          횡보 구간에서는 이동평균, MACD 등 추세 추종 전략이 잘 맞지 않으므로 진입을 자제해야 합니다.
+        </small>
+      </div>
+    </div>
+  </div>
+
+  <!-- 캔들 패턴 + 거래량 -->
+  <div class="col-md-12">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">캔들 패턴 — {{ indicators.candle_pattern }} &nbsp;|&nbsp; 거래량 — {{ indicators.vol_status }} ({{ indicators.vol_ratio }}%)</div>
+      <div class="card-body">
+        <div class="row">
+          <div class="col-md-6">
+            <p class="mb-2">
+              {% if "망치형" in indicators.candle_pattern %}
+                <span class="signal-green">✅ 망치형</span> — 하락 후 매수세 반격. 반등 가능성 신호.<br/>
+              {% endif %}
+              {% if "상승장악형" in indicators.candle_pattern %}
+                <span class="signal-green">✅ 상승장악형</span> — 오늘 양봉이 어제 음봉을 완전히 감쌈. 강한 매수 신호.<br/>
+              {% endif %}
+              {% if "하락장악형" in indicators.candle_pattern %}
+                <span class="signal-red">❌ 하락장악형</span> — 오늘 음봉이 어제 양봉을 완전히 감쌈. 강한 매도 신호.<br/>
+              {% endif %}
+              {% if "도지" in indicators.candle_pattern %}
+                <span class="signal-yellow">⚠️ 도지</span> — 시가=종가, 방향성 불확실. 다음 캔들 확인 필요.<br/>
+              {% endif %}
+              {% if indicators.candle_pattern == "없음" %}
+                <span class="text-muted">특이 패턴 없음</span>
+              {% endif %}
+            </p>
+          </div>
+          <div class="col-md-6">
+            <p class="mb-2">
+              {% if indicators.vol_status == "급증" %}
+                <span class="signal-yellow">⚠️ 거래량 급증</span> — 평균 대비 200% 이상. 큰 이슈 또는 세력 진입 가능성
+              {% elif indicators.vol_status == "증가" %}
+                <span class="signal-green">✅ 거래량 증가</span> — 평균 대비 120% 이상. 관심 증가
+              {% elif indicators.vol_status == "보합" %}
+                <span class="signal-yellow">⚠️ 거래량 보합</span> — 평균 수준
+              {% else %}
+                <span class="signal-red">❌ 거래량 감소</span> — 평균 80% 미만. 관심 낮음
+              {% endif %}
+            </p>
+          </div>
+        </div>
+        <hr class="my-2"/>
+        <small class="text-muted">
+          <strong>캔들 패턴</strong>: 하루의 시가·고가·저가·종가를 직사각형으로 표현. 모양/조합으로 단기 방향을 예측합니다.<br/>
+          <strong>거래량</strong>: 20일 평균 대비 비율. 주가 상승 + 거래량 증가는 신뢰도 높은 신호, 주가 상승 + 거래량 감소는 약한 상승입니다.
+        </small>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endif %}
+{% endblock %}

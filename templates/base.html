@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}KOO Stock Study{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background-color: #f8f9fa; }
+    .navbar-brand { font-weight: 700; }
+    .signal-green  { color: #198754; font-weight: 600; }
+    .signal-yellow { color: #ffc107; font-weight: 600; }
+    .signal-red    { color: #dc3545; font-weight: 600; }
+    .indicator-card { border-left: 4px solid #0d6efd; }
+    .pnl-positive { color: #198754; font-weight: 600; }
+    .pnl-negative { color: #dc3545; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+    <div class="container">
+      <a class="navbar-brand" href="/">KOO Stock Study</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navMenu">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'home' %}active{% endif %}" href="/">홈</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'stocks' %}active{% endif %}" href="/stocks">종목 분석</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'research' %}active{% endif %}" href="/research">리서치</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if active_page == 'patterns' %}active{% endif %}" href="/patterns">패턴 분석</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+  <div class="container pb-5">
+    {% block content %}{% endblock %}
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

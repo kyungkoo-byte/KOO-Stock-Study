@@ -36,7 +36,7 @@ def main():
 
     print("[*] KOO Stock Study Bot 시작!")
     print("[*] Telegram에서 /start 를 눌러보세요.")
-    app.run_polling()
+    app.run_polling(drop_pending_updates=True)
 
 
 if __name__ == "__main__":

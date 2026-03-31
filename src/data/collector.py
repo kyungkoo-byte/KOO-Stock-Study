@@ -1,15 +1,33 @@
-import yfinance as yf
 import pandas as pd
 import numpy as np
+from datetime import datetime, timedelta
+from pykrx import stock as krx_stock
 
 
 def fetch_ohlcv(ticker: str, period: str = "60d") -> pd.DataFrame:
+    """pykrx로 KRX 종목 OHLCV 조회. ticker 형식: 005930.KS 또는 035720.KQ"""
     try:
-        t = yf.Ticker(ticker)
-        df = t.history(period=period)
-        if df.empty:
+        code = ticker.replace(".KS", "").replace(".KQ", "")
+        days = int(period.replace("d", ""))
+        end = datetime.today()
+        start = end - timedelta(days=days + 30)  # 휴장일 여유분 포함
+        from_date = start.strftime("%Y%m%d")
+        to_date = end.strftime("%Y%m%d")
+
+        df = krx_stock.get_market_ohlcv(from_date, to_date, code)
+        if df is None or df.empty:
             return None
-        df.columns = [c.lower() for c in df.columns]
+
+        # pykrx 컬럼 → 표준 컬럼명 변환
+        df = df.rename(columns={
+            "시가": "open", "고가": "high", "저가": "low",
+            "종가": "close", "거래량": "volume"
+        })
+        df = df[["open", "high", "low", "close", "volume"]].copy()
+        df = df[df["volume"] > 0]  # 휴장일 제거
+
+        if len(df) < 30:
+            return None
         return df
     except Exception as e:
         print(f"[collector] {ticker} 데이터 오류: {e}")

@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block title %}패턴 분석 — KOO Stock Study{% endblock %}
+
+{% block content %}
+<h2 class="mb-1">패턴 분석</h2>
+<p class="text-muted mb-4">
+  체크리스트 {{ total_checklists }}건 / 청산 완료 {{ total_closed_trades }}건 기준
+  <small class="ms-2">(체크리스트와 당일 진입 매매를 매칭해 분석)</small>
+</p>
+
+{% if total_checklists == 0 %}
+<div class="alert alert-info">
+  아직 데이터가 없습니다. /check → /entry → /exit 를 몇 번 진행하면 패턴이 보이기 시작합니다.
+</div>
+{% else %}
+
+<div class="row g-4">
+
+  <!-- 월별 PnL -->
+  <div class="col-12">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">월별 평균 손익률 (%)</div>
+      <div class="card-body">
+        {% if monthly_labels %}
+        <canvas id="monthlyChart" height="80"></canvas>
+        {% else %}
+        <p class="text-muted">청산 완료된 매매가 없습니다.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- 감정별 체크리스트 건수 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">감정별 체크리스트 건수</div>
+      <div class="card-body">
+        <canvas id="emotionCountChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 감정별 평균 손익률 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">감정별 평균 손익률 (%)</div>
+      <div class="card-body">
+        {% if total_closed_trades > 0 %}
+        <canvas id="emotionPnlChart"></canvas>
+        {% else %}
+        <p class="text-muted">청산 완료된 매매와 매칭된 데이터가 없습니다.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- 진입이유별 건수 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">진입 이유별 건수</div>
+      <div class="card-body">
+        <canvas id="catalystCountChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 진입이유별 평균 손익 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">진입 이유별 평균 손익률 (%)</div>
+      <div class="card-body">
+        {% if total_closed_trades > 0 %}
+        <canvas id="catalystPnlChart"></canvas>
+        {% else %}
+        <p class="text-muted">청산 완료된 매매와 매칭된 데이터가 없습니다.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- RSI 구간별 건수 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">RSI 구간별 체크리스트 건수</div>
+      <div class="card-body">
+        <canvas id="rsiCountChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- RSI 구간별 승률 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">RSI 구간별 승률 (%)</div>
+      <div class="card-body">
+        {% if total_closed_trades > 0 %}
+        <canvas id="rsiWinChart"></canvas>
+        {% else %}
+        <p class="text-muted">청산 완료된 매매와 매칭된 데이터가 없습니다.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- 테이블 요약 -->
+  <div class="col-12">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">감정별 상세 요약</div>
+      <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+          <thead class="table-light">
+            <tr><th>감정</th><th>체크리스트 수</th><th>매칭된 매매</th><th>평균 손익률</th><th>승률</th></tr>
+          </thead>
+          <tbody>
+            {% for i in range(emotion_labels | length) %}
+            <tr>
+              <td><strong>{{ emotion_labels[i] }}</strong></td>
+              <td>{{ emotion_counts[i] }}건</td>
+              <td>
+                {% if emotion_avg_pnl[i] is not none %}
+                  {{ emotion_counts[i] }}건
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td>
+                {% if emotion_avg_pnl[i] is not none %}
+                  <span class="{% if emotion_avg_pnl[i] >= 0 %}pnl-positive{% else %}pnl-negative{% endif %}">
+                    {{ "%+.2f" | format(emotion_avg_pnl[i]) }}%
+                  </span>
+                {% else %}
+                  <span class="text-muted">데이터 없음</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if emotion_win_rate[i] is not none %}
+                  {{ emotion_win_rate[i] }}%
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const COLORS = [
+  '#0d6efd','#198754','#ffc107','#dc3545','#6f42c1','#0dcaf0','#fd7e14','#6c757d'
+];
+
+function barColor(values) {
+  return values.map(v => v === null ? '#adb5bd' : (v >= 0 ? '#198754' : '#dc3545'));
+}
+
+{% if monthly_labels %}
+new Chart(document.getElementById('monthlyChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ monthly_labels | tojson }},
+    datasets: [{
+      label: '평균 손익률 (%)',
+      data: {{ monthly_avg | tojson }},
+      backgroundColor: barColor({{ monthly_avg | tojson }}),
+    }]
+  },
+  options: {
+    plugins: { legend: { display: false } },
+    scales: { y: { ticks: { callback: v => v + '%' } } }
+  }
+});
+{% endif %}
+
+new Chart(document.getElementById('emotionCountChart'), {
+  type: 'doughnut',
+  data: {
+    labels: {{ emotion_labels | tojson }},
+    datasets: [{ data: {{ emotion_counts | tojson }}, backgroundColor: COLORS }]
+  },
+  options: { plugins: { legend: { position: 'right' } } }
+});
+
+{% if total_closed_trades > 0 %}
+new Chart(document.getElementById('emotionPnlChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ emotion_labels | tojson }},
+    datasets: [{
+      label: '평균 손익률 (%)',
+      data: {{ emotion_avg_pnl | tojson }},
+      backgroundColor: barColor({{ emotion_avg_pnl | tojson }}),
+    }]
+  },
+  options: {
+    plugins: { legend: { display: false } },
+    scales: { y: { ticks: { callback: v => v + '%' } } }
+  }
+});
+
+new Chart(document.getElementById('catalystPnlChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ catalyst_labels | tojson }},
+    datasets: [{
+      label: '평균 손익률 (%)',
+      data: {{ catalyst_avg_pnl | tojson }},
+      backgroundColor: barColor({{ catalyst_avg_pnl | tojson }}),
+    }]
+  },
+  options: {
+    plugins: { legend: { display: false } },
+    scales: { y: { ticks: { callback: v => v + '%' } } }
+  }
+});
+
+new Chart(document.getElementById('rsiWinChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ rsi_labels | tojson }},
+    datasets: [{
+      label: '승률 (%)',
+      data: {{ rsi_win_rate | tojson }},
+      backgroundColor: COLORS,
+    }]
+  },
+  options: {
+    plugins: { legend: { display: false } },
+    scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } }
+  }
+});
+{% endif %}
+
+new Chart(document.getElementById('catalystCountChart'), {
+  type: 'doughnut',
+  data: {
+    labels: {{ catalyst_labels | tojson }},
+    datasets: [{ data: {{ catalyst_counts | tojson }}, backgroundColor: COLORS }]
+  },
+  options: { plugins: { legend: { position: 'right' } } }
+});
+
+new Chart(document.getElementById('rsiCountChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ rsi_labels | tojson }},
+    datasets: [{
+      label: '건수',
+      data: {{ rsi_counts | tojson }},
+      backgroundColor: COLORS,
+    }]
+  },
+  options: { plugins: { legend: { display: false } } }
+});
+</script>
+{% endblock %}

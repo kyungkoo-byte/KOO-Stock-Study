@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}리서치 아카이브 — KOO Stock Study{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">리서치 아카이브</h2>
+
+<div class="row g-4">
+  <!-- 노트 목록 -->
+  <div class="col-lg-8">
+    <form method="get" action="/research" class="d-flex gap-2 mb-3">
+      <input type="text" name="ticker_filter" value="{{ ticker_filter }}"
+             class="form-control" placeholder="종목코드로 필터 (예: 005930)" />
+      <button class="btn btn-outline-secondary" type="submit">필터</button>
+      {% if ticker_filter %}
+      <a href="/research" class="btn btn-outline-danger">초기화</a>
+      {% endif %}
+    </form>
+
+    {% if notes %}
+      {% for note in notes %}
+      <div class="card shadow-sm mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <div>
+            <span class="badge bg-primary me-2">{{ note.note_type }}</span>
+            {% if note.ticker %}<span class="badge bg-secondary">{{ note.ticker }}</span>{% endif %}
+          </div>
+          <small class="text-muted">{{ note.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+        </div>
+        <div class="card-body">
+          <p class="mb-1" style="white-space: pre-wrap;">{{ note.content }}</p>
+          {% if note.tags %}
+          <div class="mt-2">
+            {% for tag in note.tags.split(',') %}
+            <span class="badge bg-light text-dark border me-1">{{ tag.strip() }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="text-muted">노트가 없습니다.</p>
+    {% endif %}
+  </div>
+
+  <!-- 노트 작성 폼 -->
+  <div class="col-lg-4">
+    <div class="card shadow-sm sticky-top" style="top: 1rem;">
+      <div class="card-header fw-semibold">새 노트 작성</div>
+      <div class="card-body">
+        <form method="post" action="/research/add">
+          <div class="mb-3">
+            <label class="form-label">종목코드 (선택)</label>
+            <input type="text" name="ticker" class="form-control" placeholder="예: 005930.KS" />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">노트 유형 <span class="text-danger">*</span></label>
+            <select name="note_type" class="form-select" required>
+              <option value="분석">분석</option>
+              <option value="리서치">리서치</option>
+              <option value="회고">회고</option>
+              <option value="아이디어">아이디어</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">내용 <span class="text-danger">*</span></label>
+            <textarea name="content" class="form-control" rows="6"
+                      placeholder="자유롭게 기록하세요..." required></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">태그 (쉼표 구분)</label>
+            <input type="text" name="tags" class="form-control" placeholder="예: 반도체, 실적" />
+          </div>
+          <button type="submit" class="btn btn-primary w-100">저장</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
